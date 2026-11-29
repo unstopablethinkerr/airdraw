@@ -161,7 +161,7 @@ export class GestureEngine {
           h.present = false;
           if (h.pinch) h.edges.pinchEnd = true;
           h.pinch = false; h.pose = 'NONE'; h.rawPose = 'NONE';
-          h.fx.reset(); h.fy.reset(); h.fs.reset(); h.fr.reset();
+          h.fx.reset(); h.fy.reset(); h.fs.reset(); h.fr.reset(); h._rollRaw = null;
           h.edges.lost = true;
         }
         continue;
@@ -169,7 +169,7 @@ export class GestureEngine {
       if (h.trackId !== s.track.id) { // role moved to another physical hand → start clean
         if (h.pinch) h.edges.pinchEnd = true;
         h.pinch = false; h.present = false; h.pose = 'NONE'; h.rawPose = 'NONE';
-        h.fx.reset(); h.fy.reset(); h.fs.reset(); h.fr.reset(); h.trackId = s.track.id;
+        h.fx.reset(); h.fy.reset(); h.fs.reset(); h.fr.reset(); h._rollRaw = null; h.trackId = s.track.id;
       }
       const wasPresent = h.present;
       h.present = true; h.lastSeen = t; h.lm = s.lm; h.side = s.track.vote >= 0 ? 'Right' : 'Left'; h.score = Math.min(1, Math.abs(s.track.vote));
@@ -200,7 +200,16 @@ export class GestureEngine {
       h.rx = nx; h.ry = ny; // raw (unfiltered) position
       h.x = h.fx.filter(nx, t); h.y = h.fy.filter(ny, t);
       h.scale = h.fs.filter(c.scale, t);
-      h.roll = h.fr.filter(Math.atan2(-(lm[9].y - lm[0].y), -(lm[9].x - lm[0].x) * aspect), t);
+      // in-plane twist: angle of the knuckle line (index → pinky knuckles). Tilting the hand forward/back
+      // turns around this line, so it does not change; only a real twist (like turning a dial) does.
+      const kx = (lm[17].x - lm[5].x) * aspect, ky = lm[17].y - lm[5].y, klen = Math.hypot(kx, ky);
+      h.rollOK = klen > c.scale * 0.45; // edge-on hand → angle unreliable, keep the last value
+      if (h.rollOK) {
+        const raw = Math.atan2(-ky, -kx);
+        if (h._rollRaw == null) h._rollU = raw;
+        else { let d = raw - h._rollRaw; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; h._rollU += d; } // unwrap
+        h._rollRaw = raw; h.roll = h.fr.filter(h._rollU, t);
+      }
       if (!wasPresent) h.edges.found = true;
     }
 

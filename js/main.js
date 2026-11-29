@@ -514,11 +514,12 @@ function handle2d(f, t, D, Sp, p, q, drawOn, drawStart, overUI) {
 // twist the control hand while drawing a shape → the shape rotates (15° steps with Snap)
 function twistShape(Sp) {
   const c = d2.cur; if (!c || !Sp.present || c.tool === 'line' || c.tool === 'arrow') return;
+  if (!Sp.rollOK) return; // hand edge-on: twist can't be read reliably
   if (G.rotRef == null) { G.rotRef = Sp.roll; return; }
   let a = -angDiff(Sp.roll, G.rotRef);
-  if (Math.abs(a) < 0.1 && !c.rot) return;
+  if (Math.abs(a) < 0.14 && !c.rot) return; // ~8° dead zone so small wobbles never rotate
   if (S.snap) a = Math.round(a / (Math.PI / 12)) * (Math.PI / 12);
-  c.rot = a; d2.renderLive();
+  d2.setCurRot(a);
 }
 function palmCenter(D) {
   // eraser stays exactly where the pointing cursor was (same smoothed point), no jump to the palm centre

@@ -1,17 +1,13 @@
 # AirCanvas: two-hand gesture drawing (2D + 3D)
 
-You draw in the air with your webcam. Hand tracking runs fully in the browser through MediaPipe Hand Landmarker, and 3D uses Three.js. **Every library and the model are bundled here**, so the app needs no CDN and no  internet at runtime.
+You draw in the air with your webcam. Hand tracking runs fully in the browser through MediaPipe Hand Landmarker, and 3D uses Three.js. **Every library and the model are bundled here**, so the app needs no CDN and no internet at runtime.
 
 ## Run it
 
-Browsers block the camera and ES modules on `file://`, so you need a local server or a host:
+Hosted on GitHub Pages (https is required for the camera). Push this folder to a repo, then enable **Settings → Pages → Deploy from branch (main, root)**.
+For local testing, any static server works, e.g. `python -m http.server 8080`, then open http://localhost:8080. Opening `index.html` directly as a file blocks the camera and modules.
 
-- **Windows:** double-click `start-windows.bat`
-- **Mac/Linux:** `./start-mac-linux.sh`
-- Or run `python -m http.server 8080` in this folder, then open http://localhost:8080
-- **Netlify / GitHub Pages / Vercel:** deploy the folder as-is. These hosts use https, which the camera requires.
-
-Click **▶ Start camera** and allow camera access.
+A printable gesture sheet is in `docs/AirCanvas-Gestures.pdf`. See `CHANGELOG.md` for the version history.
 
 ## Features
 

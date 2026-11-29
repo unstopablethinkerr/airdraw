@@ -116,7 +116,7 @@ export class Draw2D {
     let [x, y] = this.toDoc(p[0], p[1]);
     if (this.snapOn && SHAPES.includes(tool)) [x, y] = this.snapPt(x, y);
     this.cur = { tool, color: o.color, color2: o.color2, size: o.size, opacity: o.opacity, sym: o.sym, fill: !!o.fill, fillMode: o.fillMode || (o.fill ? 'gradient' : 'off'), sides: o.sides || 5, rot: 0, seed: (Math.random() * 1e9) | 0, pts: [[x, y, 1]], t: performance.now() };
-    if (SHAPES.includes(tool)) this.cur.pts.push([x, y, 1]);
+    if (SHAPES.includes(tool)) { this.cur.pts.push([x, y, 1]); this.cur.anchor = [x, y]; this.cur.lastP = [x, y]; }
     this.renderLive();
   }
   add(p) {
@@ -131,7 +131,7 @@ export class Draw2D {
           else { const L = Math.round(Math.hypot(x - x0, y - y0) / this.gridSize()) * this.gridSize(); x = x0 + Math.cos(a) * L; y = y0 + Math.sin(a) * L; }
         } else [x, y] = this.snapPt(x, y);
       }
-      c.pts[1] = [x, y, 1]; this.renderLive(); return;
+      c.lastP = [x, y]; this._fitShape(c); return;
     }
     const last = c.pts[c.pts.length - 1], dist = Math.hypot(x - last[0], y - last[1]);
     if (dist < 1.2) return;
@@ -156,7 +156,7 @@ export class Draw2D {
       } else c.pts = rdp(smoothPts(resample(c.pts, 2.5), 3, 2), 0.3);
     }
     if (SHAPES.includes(c.tool) && Math.hypot(c.pts[1][0] - c.pts[0][0], c.pts[1][1] - c.pts[0][1]) < 4) { this.renderLive(); return; }
-    delete c.t;
+    delete c.t; delete c.anchor; delete c.lastP;
     c.pts = c.pts.map(p => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10, Math.round(p[2] * 100) / 100]);
     this._push(); this.doc.strokes.push(c);
     if (c.tool !== 'eraser') { this._apply(this.mx); this._renderStroke(this.mx, c); }
@@ -166,9 +166,20 @@ export class Draw2D {
   // two-hand shape: both points given
   shapeFromTwo(tool, a, b, o) {
     if (!this.cur || this.cur.tool !== tool) this.begin(tool, a, o);
-    this.cur.pts[0] = [...this.toDoc(a[0], a[1]), 1]; this.cur.pts[1] = [...this.toDoc(b[0], b[1]), 1];
+    this.cur.anchor = this.toDoc(a[0], a[1]); this.cur.lastP = this.toDoc(b[0], b[1]); this._fitShape(this.cur);
+  }
+  // Shape being drawn: start corner stays pinned under the start point, the opposite corner follows
+  // the cursor. When rotated, width/height are measured along the shape's own (rotated) axes, so it
+  // spins flat on the page instead of stretching or looking tilted.
+  _fitShape(c) {
+    const A = c.anchor, P = c.lastP; if (!A || !P) return;
+    if (!c.rot) { c.pts = [[A[0], A[1], 1], [P[0], P[1], 1]]; return this.renderLive(); }
+    const Pl = rotAround(P[0], P[1], A, -c.rot); c.pts = [[A[0], A[1], 1], [Pl[0], Pl[1], 1]];
+    const wA = rotAround(A[0], A[1], centerOf(c), c.rot), dx = A[0] - wA[0], dy = A[1] - wA[1];
+    c.pts = c.pts.map(q => [q[0] + dx, q[1] + dy, 1]);
     this.renderLive();
   }
+  setCurRot(a) { const c = this.cur; if (!c || !SHAPES.includes(c.tool)) return; c.rot = a; this._fitShape(c); }
   _eraseSeg(c, i) {
     const ctx = this.mx; this._apply(ctx);
     for (const T of symTransforms(c.sym, this.doc.width, this.doc.height)) {
